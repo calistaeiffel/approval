@@ -1,0 +1,16 @@
+test01_register (tests.test_api.T.test01_register) ... ok
+test02_bad_login (tests.test_api.T.test02_bad_login) ... ok
+test03_purchase_flow_and_notify (tests.test_api.T.test03_purchase_flow_and_notify) ... ok
+test04_purchase_rules (tests.test_api.T.test04_purchase_rules) ... ok
+test05_travel_validation_days (tests.test_api.T.test05_travel_validation_days) ... ok
+test06_expense_total_receipts (tests.test_api.T.test06_expense_total_receipts) ... ok
+test07_reject_withdraw_copy_delete (tests.test_api.T.test07_reject_withdraw_copy_delete) ... ok
+test08_permissions (tests.test_api.T.test08_permissions) ... ok
+test09_custom_template (tests.test_api.T.test09_custom_template) ... ok
+test10_double_click_and_snapshot (tests.test_api.T.test10_double_click_and_snapshot) ... ok
+test11_linked_and_dup_receipt_warning (tests.test_api.T.test11_linked_and_dup_receipt_warning) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.876s
+
+OK

@@ -1,0 +1,99 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>企业审批系统</title>
+<style>
+:root{--bg:#f3f4f1;--c:#fff;--t:#1c2321;--p:#1f5f4a;--b:#d9ddd6;--w:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--c:#1b221f;--t:#e5eae6;--p:#5fc3a0;--b:#2f3a35;--w:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 "Noto Sans SC",system-ui,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:4px;background:var(--c);padding:8px 12px;border-bottom:1px solid var(--b);position:sticky;top:0;z-index:5}
+nav b{margin-right:12px;align-self:center;color:var(--p)}
+a.n,button{padding:6px 12px;border-radius:4px;border:1px solid var(--b);background:var(--c);color:var(--t);text-decoration:none;cursor:pointer;font:inherit}
+a.n.on,button.p{background:var(--p);color:var(--c);border-color:var(--p)}button.d{color:var(--w);border-color:var(--w)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--p)}
+main{max-width:980px;margin:16px auto;padding:0 12px}.card{background:var(--c);border:1px solid var(--b);border-radius:4px;padding:14px;margin-bottom:12px;overflow-x:auto}
+input,select,textarea{width:100%;padding:7px;border:1px solid var(--b);border-radius:4px;background:var(--bg);color:var(--t);font:inherit}
+label{display:block;margin:10px 0 3px;font-size:13px;opacity:.8}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--b);text-align:left;vertical-align:top}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.row>*{flex:1;min-width:110px}.row>button{flex:0 0 auto}.tag{padding:1px 8px;border:1px solid var(--p);border-radius:10px;font-size:12px}
+.msg{position:fixed;bottom:16px;right:16px;background:var(--p);color:var(--c);padding:10px 14px;border-radius:4px;z-index:9}.bar{height:16px;background:var(--p);border-radius:2px}
+.un{font-weight:700}h3{margin:0 0 8px}
+@media(max-width:600px){td,th{font-size:13px;padding:4px}main{padding:0 6px}.row>*{min-width:90px}}
+</style></head><body><nav id=nv></nav><main id=m></main>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ST={draft:"草稿",pending:"审批中",approved:"已通过",rejected:"已驳回",withdrawn:"已撤回"},RL={employee:"普通员工",dept_head:"部门负责人",finance:"财务审批人",boss:"企业负责人",admin:"系统管理员"};
+const AC={submit:"提交",approve:"通过",reject:"驳回",withdraw:"撤回",template:"配置",user:"配置"};
+const COLS={qty:[["name","名称"],["spec","规格"],["qty","数量"],["price","单价"]],amount:[["type","类型"],["date","日期"],["note","用途"],["amount","金额"],["receipt_no","票据号"],["reason","无票原因"]],quote:[["supplier","供应商"],["date","报价日期"],["amount","报价金额"],["note","依据/链接"]]};
+const EXP=["交通","住宿","餐饮","办公","其他"];
+let AL=[],U=null,D=[],T=[],NT=null,F={q:"",status:"",tpl:"",page:1},TE=null,unread=0;
+function toast(m){const e=document.createElement("div");e.className="msg";e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),2800)}
+async function api(p,m="GET",b){const r=await fetch("/api/"+p,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error||"操作失败");throw j}return j}
+const money=c=>(c/100).toFixed(2);
+async function route(){
+ U=(await api("me")).user;D=await fetch("/api/depts").then(r=>r.json());
+ if(!U){$("#nv").innerHTML="<b>企业审批系统</b>";return authV()}
+ T=await api("templates");unread=(await api("notifs")).unread;
+ const [_,v,a]=location.hash.slice(1).split("/");nav(v);
+ const f={list:listV,new:newV,app:appV,notifs:notifV,stats:statV,admin:adminV}[v];
+ if(!f)return location.hash="#/list/mine";await f(a)}
+function nav(v){const L=[["list/mine","我的申请"],["list/todo","我的待办"],["list/done","已办事项"],["new","新建申请"],["notifs","通知"+(unread?`(${unread})`:"")],["stats","统计"]];if(U.roles.includes("admin"))L.push(["admin","管理"]);
+ $("#nv").innerHTML="<b>企业审批系统</b>"+L.map(([h,t])=>`<a class="n ${location.hash.startsWith("#/"+h)?"on":""}" href="#/${h}" onclick="F.page=1">${t}</a>`).join("")+`<span style="flex:1"></span><span style="align-self:center">${E(U.name)}</span><button onclick="api('logout','POST').then(route)">退出</button>`}
+function authV(){$("#m").innerHTML=`<div class=card style="max-width:420px;margin:auto"><h3>登录</h3><label>用户名</label><input id=lu><label>密码</label><input id=lp type=password><div class=row><button class=p onclick="api('login','POST',{username:lu.value,password:lp.value}).then(route)">登录</button></div><small>演示账号：dev1 / devhead / fin1 / ceo / admin，密码 password123</small></div>
+<div class=card style="max-width:420px;margin:12px auto"><h3>注册</h3><label>用户名</label><input id=ru><label>姓名</label><input id=rn><label>邮箱</label><input id=re><label>密码（至少 8 位）</label><input id=rp type=password><label>申请加入的部门</label><select id=rd>${D.map(d=>`<option value=${d.id}>${E(d.name)}`).join("")}</select><div class=row><button class=p onclick="api('register','POST',{username:ru.value,name:rn.value,email:re.value,password:rp.value,dept_id:rd.value}).then(()=>toast('注册成功，请登录；部门需管理员确认'))">注册</button></div></div>`}
+async function listV(s="mine"){
+ const r=await api("apps?"+new URLSearchParams({...F,scope:s}));
+ $("#m").innerHTML=`<div class=card><div class=row><input id=fq placeholder="标题或编号" value="${E(F.q)}"><select id=fs><option value="">全部状态${Object.entries(ST).map(([k,v])=>`<option value=${k} ${F.status==k?"selected":""}>${v}`).join("")}</select><select id=ft><option value="">全部类型${T.map(t=>`<option value=${t.id} ${F.tpl==t.id?"selected":""}>${E(t.name)}`).join("")}</select><button class=p onclick="F={q:fq.value,status:fs.value,tpl:ft.value,page:1};route()">筛选</button></div></div>
+ <div class=card>${r.items.length?`<table><tr><th>编号<th>标题<th>类型<th>金额<th>状态<th>更新时间${r.items.map(a=>`<tr><td><a href="#/app/${a.id}">${a.no}</a><td>${E(a.title)}<td>${E(a.tpl_name)}<td>${money(a.amount)}<td><span class=tag>${ST[a.status]}</span><td>${a.updated}`).join("")}</table>`:"暂无记录。点击「新建申请」开始。"}
+ <div class=row><button ${F.page<2?"disabled":""} onclick="F.page--;route()">上一页</button><span>第 ${F.page} 页，共 ${r.total} 条</span><button ${F.page*10>=r.total?"disabled":""} onclick="F.page++;route()">下一页</button></div></div>`}
+function fld(f,v){const k=`data-k="${f.key}"`;
+ if(f.type=="textarea")return `<textarea ${k}>${E(v)}</textarea>`;
+ if(f.type=="select")return `<select ${k}><option value="">${(f.options||[]).map(o=>`<option ${v==o?"selected":""}>${E(o)}`).join("")}</select>`;
+ if(f.type=="applink")return `<select ${k}><option value="">不关联（独立报销）${AL.map(x=>`<option value=${x.id} ${v==x.id?"selected":""}>${E(x.no+" "+x.title)}`).join("")}</select>`;
+ if(f.type=="items"){const c=COLS[f.mode];return `<div ${k} data-mode=${f.mode} data-cols='${JSON.stringify(c)}'><table><tr>${c.map(x=>`<th>${x[1]}`).join("")}<th></table><button type=button onclick="addRow(this.parentNode)">+ 添加明细</button> ${f.mode=="quote"?"":"<b id=tot></b>"}${f.min?`<small> 至少 ${f.min} 条</small>`:""}</div>`}
+ if(f.type=="file")return `<small>保存草稿后，在申请详情页上传附件</small>`;
+ return `<input ${k} type="${f.type=="number"?"number":f.type=="date"?"date":"text"}" step=0.01 value="${E(v)}">`}
+function addRow(c,r={}){const cols=JSON.parse(c.dataset.cols),tr=document.createElement("tr");tr.dataset.r=1;
+ tr.innerHTML=cols.map(([k])=>`<td>${k=="type"?`<select data-c=type>${EXP.map(o=>`<option ${r.type==o?"selected":""}>${o}`).join("")}</select>`:`<input data-c=${k} value="${E(r[k])}" ${["qty","price","amount"].includes(k)?'type=number step=0.01 min=0':k=="date"?"type=date":""} oninput=sum()>`}`).join("")+`<td><button type=button class=d onclick="this.closest('tr').remove();sum()">删</button>`;c.querySelector("table").append(tr);sum()}
+function sum(){let s=0;document.querySelectorAll("[data-mode=qty] tr[data-r],[data-mode=amount] tr[data-r]").forEach(tr=>{const g=k=>+(tr.querySelector(`[data-c=${k}]`)?.value||0);s+=tr.querySelector("[data-c=qty]")?g("qty")*g("price"):g("amount")});const t=$("#tot");if(t)t.textContent="合计（预览，以服务端为准）："+s.toFixed(2)}
+function collect(t){const d={};t.fields.forEach(f=>{const e=document.querySelector(`[data-k="${f.key}"]`);if(!e)return;d[f.key]=f.type=="items"?[...e.querySelectorAll("tr[data-r]")].map(tr=>Object.fromEntries([...tr.querySelectorAll("input,select")].map(i=>[i.dataset.c,i.value]))):e.value});return d}
+function days(){const s=document.querySelector("[data-k=start]")?.value,e=document.querySelector("[data-k=end]")?.value,p=$("#dy");if(p)p.textContent=s&&e&&e>=s?`天数：${Math.round((new Date(e)-new Date(s))/864e5)+1} 天（按自然日计算，含首尾两天；以服务端为准）`:""}
+async function newV(id){AL=await api("approved");const a=id?await api("apps/"+id):null;NT=a?a.tpl_id:(NT||T[0]?.id);const t=T.find(x=>x.id==NT);if(!t)return $("#m").innerHTML="<div class=card>暂无可用流程模板</div>";
+ $("#m").innerHTML=`<div class=card><h3>${a?"编辑草稿 "+a.no:"新建申请"}</h3><label>申请类型</label><select ${a?"disabled":""} onchange="NT=this.value;newV()">${T.map(x=>`<option value=${x.id} ${x.id==NT?"selected":""}>${E(x.name)}`).join("")}</select><label>标题</label><input id=ti value="${E(a?.title)}">
+ ${t.fields.map(f=>`<label>${E(f.label)}${f.required?" *":""}</label>${fld(f,a?.data[f.key])}`).join("")}<p id=dy></p><p><small>审批流程：${t.nodes.map(n=>E(n.name)).join(" → ")}</small></p>
+ <div class=row><button onclick="sv(false)">保存草稿</button><button class=p onclick="sv(true)">提交审批</button></div></div>`;
+ t.fields.filter(f=>f.type=="items").forEach(f=>(a?.data[f.key]||[{}]).forEach(r=>addRow(document.querySelector(`[data-k=${f.key}]`),r)));
+ document.querySelectorAll("[data-k=start],[data-k=end]").forEach(e=>e.oninput=days);days();window.sv=async s=>{const r=await api("apps","POST",{id:a?.id,tpl_id:NT,title:ti.value,data:collect(t),submit:s});toast(s?"提交成功":"草稿已保存");location.hash="#/app/"+r.id}}
+async function appV(id){const a=await api("apps/"+id),t=a.tpl;
+ const show=f=>{const v=a.data[f.key];if(f.type=="file")return"";
+  if(f.type=="items"){const c=COLS[f.mode];return `<tr><td>${E(f.label)}<td><table><tr>${c.map(x=>`<th>${x[1]}`).join("")}${(v||[]).map(r=>`<tr>${c.map(([k])=>`<td ${k=="reason"&&r[k]?'style="color:var(--w);font-weight:700"':""}>${E(r[k])}`).join("")}`).join("")}</table>`}
+  if(f.type=="applink"){const l=a.linked?.[f.key];return `<tr><td>${E(f.label)}<td>${l?`${E(l.no)} ${E(l.title)}（${E(l.tpl)}）${["from","to","start","end","budget"].filter(k=>l.data[k]).map(k=>`${k}=${E(l.data[k])}`).join(" ")}`:"无"}`}
+  return `<tr><td>${E(f.label)}<td>${E(v)}`};
+ const ik=t.fields.find(f=>f.type=="items"&&f.mode=="amount")?.key,n=ik?(a.data[ik]||[]).length:0;
+ $("#m").innerHTML=`<div class=card><h3>${E(a.title)} <span class=tag>${ST[a.status]}</span></h3><p>${a.no} · ${E(t.name)} · 申请人 ${E(a.applicant)} · 金额 ${money(a.amount)}${a.parent_id?` · 复制自 #${a.parent_id}`:""}</p><table>${t.fields.map(show).join("")}${a.data._days?`<tr><td>天数<td>${a.data._days} 天（自然日，含首尾）`:""}</table></div>
+ <div class=card><h3>审批进度</h3>${a.tasks.length?`<table>${a.tasks.map(x=>`<tr><td>${E(x.node)}<td>${E(x.approver)}<td>${{pending:"待处理",waiting:"等待上一节点",done:"已处理",cancelled:"已失效"}[x.status]}`).join("")}</table>`:"尚未提交"}<h3 style="margin-top:12px">审批历史</h3><table>${a.records.map(r=>`<tr><td>${r.ts}<td>${E(r.uname)}<td>${E(r.node)}<td>${AC[r.action]||r.action}<td>${E(r.comment)}`).join("")||"<tr><td>暂无"}</table></div>
+ <div class=card><h3>附件</h3>${a.files.map(f=>`<div>${f.item_idx!=null?`[明细${f.item_idx+1}] `:""}<a href="/api/files/${f.id}" target=_blank>${E(f.name)}</a> <small>${f.ts}</small>${f.warn?` <b style="color:var(--w)">⚠ 与 ${E(f.warn)} 的票据文件重复</b>`:""}</div>`).join("")||"暂无附件"}
+ ${a.is_owner&&a.status=="draft"?`<div class=row><select id=fi><option value="">关联：整张申请</option>${Array.from({length:n},(_,i)=>`<option value=${i}>关联：第 ${i+1} 条费用明细`).join("")}</select><input type=file id=fu accept=".jpg,.jpeg,.png,.pdf"><button onclick="up(${a.id})">上传（≤10MB）</button></div>`:""}</div>
+ ${a.status=="draft"&&a.is_owner?`<div class=row><button onclick="location.hash='#/new/${a.id}'">编辑</button><button class=p onclick="subD(${a.id})">提交审批</button><button class=d onclick="delD(${a.id})">删除草稿</button></div>`:""}
+ ${a.is_owner&&["rejected","withdrawn"].includes(a.status)?`<button class=p onclick="api('apps/${a.id}/copy','POST').then(r=>location.hash='#/app/'+r.id)">复制为新草稿并重新提交</button>`:""}
+ ${a.can_act?`<div class=card><label>审批意见（驳回必填）</label><textarea id=cm></textarea><div class=row><button class=p onclick="go(${a.id},'approve')">通过</button><button class=d onclick="go(${a.id},'reject')">驳回</button></div></div>`:""}
+ ${a.is_owner&&a.status=="pending"?`<button class=d onclick="go(${a.id},'withdraw')">撤回申请</button>`:""}`}
+async function delD(id){if(confirm("确认删除该草稿？"))api("apps/"+id,"DELETE").then(()=>location.hash="#/list/mine")}
+let CUR=null;
+async function subD(id){const a=await api('apps/'+id);await api('apps','POST',{id,tpl_id:a.tpl_id,title:a.title,data:a.data,submit:true});toast('提交成功');route()}
+async function go(id,ac){if(!confirm("确认执行："+{approve:"通过",reject:"驳回",withdraw:"撤回"}[ac]+"？"))return;await api(`apps/${id}/act`,"POST",{action:ac,comment:$("#cm")?.value});toast("操作成功");route()}
+async function up(id){const fd=new FormData();fd.append("file",fu.files[0]||"");if($("#fi").value!=="")fd.append("item",$("#fi").value);const r=await fetch(`/api/apps/${id}/files`,{method:"POST",body:fd});if(!r.ok)toast((await r.json()).error);else{const j=await r.json();toast(j.warn?"⚠ 上传成功，但该票据已出现在申请 "+j.warn:"上传成功");route()}}
+async function notifV(){const r=await api("notifs");$("#m").innerHTML=`<div class=card><h3>通知中心</h3>${r.items.map(n=>`<div class=row><a class=${n.read?"":"un"} href="#/app/${n.app_id}" onclick="api('notifs/${n.id}/read','POST')">${E(n.text)}</a><small>${n.ts}</small></div>`).join("")||"暂无通知"}</div>`}
+async function statV(){const r=await api("stats"),bars=(o)=>{const mx=Math.max(1,...Object.values(o));return Object.entries(ST).map(([k,v])=>`<div class=row><span style="flex:0 0 70px">${v}</span><div style="flex:3"><div class=bar style="width:${(o[k]||0)/mx*100}%"></div></div><span style="flex:0 0 30px">${o[k]||0}</span></div>`).join("")};
+ $("#m").innerHTML=`<div class=card><h3>我的申请</h3>${bars(r.mine)}<p>待我处理：${r.todo}</p></div>${r.dept?`<div class=card><h3>本部门申请（不含草稿）</h3>${bars(r.dept)}<p>已通过金额合计：${money(r.amount)}（按状态“已通过”的申请金额累计，不含草稿和驳回）</p></div>`:""}`}
+async function adminV(){const us=await api("admin/users"),ts=await api("admin/templates");
+ $("#m").innerHTML=`<div class=card><h3>用户与权限</h3><table><tr><th>用户<th>部门<th>角色<th>已确认<th>${us.map(u=>`<tr data-u=${u.id}><td>${E(u.name)}<br><small>${E(u.username)}</small><td><select>${D.map(d=>`<option value=${d.id} ${d.id==u.dept_id?"selected":""}>${E(d.name)}`).join("")}</select><td>${Object.entries(RL).map(([k,v])=>`<label style="display:inline"><input type=checkbox style="width:auto" value=${k} ${u.roles.includes(k)?"checked":""} ${k=="employee"?"disabled checked":""}>${v}</label> `).join("")}<td><input type=checkbox style="width:auto" ${u.confirmed?"checked":""}><td><button onclick="su(this)">保存</button>`).join("")}</table></div>
+ <div class=card><h3>流程模板</h3><table>${ts.map(t=>`<tr><td>${E(t.name)} v${t.version}<td>${t.active?"启用":"停用"}<td>${t.fields.length} 字段 / ${t.nodes.length} 节点<td><button onclick='teEdit(${t.id})'>编辑</button>`).join("")}</table><p><button class=p onclick="teEdit(0)">新建模板</button></p></div><div id=te></div>`;window.TS=ts}
+async function su(b){const tr=b.closest("tr");await api("admin/users/"+tr.dataset.u,"POST",{dept_id:+tr.querySelector("select").value,roles:[...tr.querySelectorAll("[value]:checked")].map(x=>x.value),confirmed:tr.querySelector("td:nth-child(4) input").checked});toast("已保存")}
+function teEdit(id){TE=id?JSON.parse(JSON.stringify(window.TS.find(t=>t.id==id))):{name:"",descr:"",active:1,fields:[{key:"f1",label:"字段1",type:"text",required:1}],nodes:[{name:"部门负责人审批",rule:"dept_head"},{name:"财务审核",rule:"role",role:"finance"}]};teDraw()}
+function teDraw(){const o=(arr,v)=>arr.map(x=>`<option ${x==v?"selected":""}>${x}`).join("");
+ $("#te").innerHTML=`<div class=card><h3>模板编辑</h3><div class=row><input id=tn placeholder=名称 value="${E(TE.name)}"><input id=td placeholder=说明 value="${E(TE.descr)}"><label style="margin:0"><input type=checkbox id=ta style="width:auto" ${TE.active?"checked":""}> 启用</label></div>
+ <h3>表单字段</h3>${TE.fields.map((f,i)=>`<div class=row data-f=${i}><input placeholder=标识 value="${E(f.key)}"><input placeholder=名称 value="${E(f.label)}"><select>${o(["text","textarea","number","date","select","file"],f.type)}</select><input placeholder="选项(逗号分隔)" value="${E((f.options||[]).join(","))}"><label style="margin:0"><input type=checkbox style="width:auto" ${f.required?"checked":""}> 必填</label><button class=d onclick="teRead();TE.fields.splice(${i},1);teDraw()">删</button></div>`).join("")}<button onclick="teRead();TE.fields.push({key:'f'+(TE.fields.length+1),label:'',type:'text',required:0});teDraw()">+ 字段</button>
+ <h3>顺序审批节点（从上到下）</h3>${TE.nodes.map((n,i)=>`<div class=row data-n=${i}><input placeholder=节点名称 value="${E(n.name)}"><select>${["user","dept_head","role"].map(r=>`<option value=${r} ${n.rule==r?"selected":""}>${{user:"指定用户",dept_head:"申请人部门负责人",role:"角色"}[r]}`).join("")}</select><input placeholder="用户ID 或 角色(finance/boss/…)" value="${E(n.rule=="user"?n.user_id:n.role)}"><button onclick="teRead();teMove(${i},-1)">上移</button><button onclick="teRead();teMove(${i},1)">下移</button><button class=d onclick="teRead();TE.nodes.splice(${i},1);teDraw()">删</button></div>`).join("")}<button onclick="teRead();TE.nodes.push({name:'',rule:'dept_head'});teDraw()">+ 节点</button>
+ <p><button class=p onclick="teRead();api('admin/templates','POST',TE).then(()=>{toast('已保存');adminV()})">保存模板</button></p></div>`}
+function teMove(i,d){const j=i+d;if(j<0||j>=TE.nodes.length)return;[TE.nodes[i],TE.nodes[j]]=[TE.nodes[j],TE.nodes[i]];teDraw()}
+function teRead(){TE.name=tn.value;TE.descr=td.value;TE.active=ta.checked?1:0;
+ TE.fields=[...document.querySelectorAll("[data-f]")].map(r=>{const[i1,i2,s,op,cb]=[...r.querySelectorAll("input,select")];return{key:i1.value.trim(),label:i2.value,type:s.value,options:op.value?op.value.split(","):undefined,required:cb.checked?1:0}});
+ TE.nodes=[...document.querySelectorAll("[data-n]")].map(r=>{const[n,s,p]=r.querySelectorAll("input,select");return s.value=="user"?{name:n.value,rule:"user",user_id:p.value}:s.value=="role"?{name:n.value,rule:"role",role:p.value}:{name:n.value,rule:"dept_head"}})}
+addEventListener("hashchange",route);route();setInterval(()=>{if(U)api("notifs").then(r=>{if(r.unread!=unread){if(r.unread>unread)toast("🔔 您有新的通知，未读 "+r.unread+" 条");unread=r.unread;nav(location.hash.split("/")[1])}})},15000);
+</script></body></html>
